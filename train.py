@@ -142,15 +142,29 @@ def step_augment():
                 data, sr = sf.read(p)
                 write_wav(f"mit_rirs/rir_{i}.wav", data, sr)
     if not glob.glob("audioset_16k/*.wav"):
-        download("https://huggingface.co/datasets/agkphysics/AudioSet/resolve/main/data/bal_train09.tar", "audioset/bal_train09.tar")
-        sh("tar", "-xf", "bal_train09.tar", cwd="audioset")
+        # AudioSet liegt seit 2025 als Parquet (Audio eingebettet) statt als tar mit FLAC-Dateien
+        import io, pyarrow.parquet as pq
+        pqf = download("https://huggingface.co/datasets/agkphysics/AudioSet/resolve/main/data/bal_train/09.parquet",
+                       "audioset/09.parquet")
         os.makedirs("audioset_16k", exist_ok=True)
-        for flac in Path("audioset/audio").glob("**/*.flac"):
-            try:
-                data, sr = sf.read(str(flac))
-                write_wav(f"audioset_16k/{flac.stem}.wav", data, sr)
-            except Exception:
-                pass
+        table = pq.ParquetFile(str(pqf))
+        n = 0
+        for batch in table.iter_batches(batch_size=64):
+            rows = batch.to_pylist()
+            for k, row in enumerate(rows):
+                audio = next((v for v in row.values() if isinstance(v, dict) and v.get("bytes")), None)
+                if not audio:
+                    continue
+                try:
+                    data, sr = sf.read(io.BytesIO(audio["bytes"]))
+                    name = Path(str(audio.get("path") or row.get("video_id") or f"as_{n}")).stem
+                    write_wav(f"audioset_16k/{name}.wav", data, sr)
+                    n += 1
+                except Exception:
+                    pass
+        print("AudioSet-Clips:", n)
+        if n == 0:
+            raise SystemExit("Keine AudioSet-Clips gelesen (Format geändert?)")
         shutil.rmtree("audioset")
     if not glob.glob("fma_16k/*.wav"):
         download("https://huggingface.co/datasets/mchl914/fma_xsmall/resolve/main/fma_xs.zip", "fma/fma_xs.zip")
