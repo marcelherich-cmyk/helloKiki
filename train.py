@@ -47,6 +47,8 @@ def step_setup():
         print("utils.py gepatcht")
     sh(*pip, "-e", MWW)
     sh(*pip, "piper-tts", "soundfile", "pydub", "librosa", "pyyaml")
+    # TensorFlow >= 2.20 bringt TensorBoard nicht mehr mit; das Training schreibt aber tf.summary-Werte
+    sh(*pip, "tensorboard")
     if not PSG.exists():
         sh("git", "clone", "--depth", "1", "https://github.com/rhasspy/piper-sample-generator", PSG)
     sh(*pip, "torch", "torchaudio", "--index-url", "https://download.pytorch.org/whl/cpu")
