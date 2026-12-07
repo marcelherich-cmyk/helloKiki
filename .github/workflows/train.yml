@@ -1,0 +1,112 @@
+name: Hallo Kiki trainieren
+
+on:
+  push:
+    branches: [main]
+    paths: [config.json, train.py, .github/workflows/train.yml]
+  workflow_dispatch:
+    inputs:
+      modus:
+        description: "hoerproben = nur Aussprache anhören (wenige Minuten), training = komplettes Modell (mehrere Stunden)"
+        type: choice
+        options: [training, hoerproben]
+        default: training
+
+permissions:
+  contents: write
+
+concurrency:
+  group: train
+  cancel-in-progress: true
+
+jobs:
+  train:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    env:
+      MODUS: ${{ github.event.inputs.modus || 'training' }}
+      TF_CPP_MIN_LOG_LEVEL: "2"
+    steps:
+      - name: Platz schaffen (vorinstallierte SDKs entfernen)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Systempakete
+        run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg unzip
+
+      - name: Hintergrunddaten aus dem Cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            work/voices
+            work/mit_rirs
+            work/audioset_16k
+            work/fma_16k
+          key: augment-${{ hashFiles('config.json') }}
+          restore-keys: augment-
+
+      - name: Abhängigkeiten
+        run: python train.py setup
+
+      - name: Stimmen laden
+        run: python train.py voices
+
+      - name: Hörproben
+        run: python train.py test
+
+      - name: Hörproben hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoerproben
+          path: out/hoerproben
+
+      - name: Trainingsbeispiele erzeugen
+        if: env.MODUS == 'training'
+        run: python train.py samples
+
+      - name: Hintergrunddaten
+        if: env.MODUS == 'training'
+        run: python train.py augment
+
+      - name: Spektrogramme
+        if: env.MODUS == 'training'
+        run: python train.py features
+
+      - name: Negativbeispiele
+        if: env.MODUS == 'training'
+        run: python train.py negatives && df -h /
+
+      - name: Training
+        if: env.MODUS == 'training'
+        run: python train.py config train
+
+      - name: Export
+        if: env.MODUS == 'training'
+        run: python train.py export
+
+      - name: Modell als Release veröffentlichen
+        if: env.MODUS == 'training'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete modell --yes --cleanup-tag 2>/dev/null || true
+          gh release create modell out/hallo_kiki.tflite out/hallo_kiki.json \
+            --title "Hallo Kiki (Lauf ${{ github.run_number }})" \
+            --notes "Trainiert aus $(git rev-parse --short HEAD). Hörproben: Artefakt im Lauf ${{ github.run_id }}."
+
+      - name: Trainingsprotokoll hochladen
+        if: always() && env.MODUS == 'training'
+        uses: actions/upload-artifact@v4
+        with:
+          name: training
+          path: |
+            out/*.txt
+            work/training_parameters.yaml
+          if-no-files-found: ignore

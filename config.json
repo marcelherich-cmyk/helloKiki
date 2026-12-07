@@ -1,0 +1,14 @@
+{
+  "WAKE_WORD_NAME": "hallo_kiki",
+  "WAKE_WORD_TEXT": "Hallo Kiki",
+  "CLIP_DURATION_MS": 1800,
+  "PROBABILITY_CUTOFF": 0.85,
+  "VARIANTS": ["Hallo Kiki", "Hallo Kiekie", "Halo Kiki"],
+  "SAMPLES_PER_COMBO": 250,
+  "LANGUAGE": "de_DE",
+  "VOICE_QUALITY": "medium",
+  "NEGATIVE_CLASS_WEIGHT": 20,
+  "TRAINING_STEPS": 10000,
+  "EVAL_STEP_INTERVAL": 2000,
+  "USE_DINNER_PARTY_EVAL": false
+}

@@ -1,0 +1,19 @@
+# Hallo Kiki
+
+Eigenes Aktivierungswort „Hallo Kiki“ für den Home Assistant Voice PE (microWakeWord).
+Das Training läuft auf GitHub Actions (CPU, mehrere Stunden), nach dem Colab-Notebook von
+[pafernanr/custom-microwakeword-training-colab](https://github.com/pafernanr/custom-microwakeword-training-colab).
+
+- Einstellungen: `config.json` (Schreibweisen in `VARIANTS`, Sprache, Trainingsschritte)
+- Starten: Änderung an `config.json` pushen oder unter **Actions → Hallo Kiki trainieren → Run workflow**
+  - `hoerproben`: nur eine Aufnahme je Schreibweise und Stimme erzeugen (Artefakt „hoerproben“) zum Anhören
+  - `training`: komplettes Modell
+- Ergebnis: Release **modell** mit `hallo_kiki.tflite` und `hallo_kiki.json`
+
+Einbinden in ESPHome (Voice PE):
+
+```yaml
+micro_wake_word:
+  models:
+    - model: https://github.com/marcelherich-cmyk/helloKiki/releases/download/modell/hallo_kiki.json
+```
