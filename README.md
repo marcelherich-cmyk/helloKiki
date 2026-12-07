@@ -17,3 +17,5 @@ micro_wake_word:
   models:
     - model: https://github.com/marcelherich-cmyk/helloKiki/releases/download/modell/hallo_kiki.json
 ```
+
+Gepflegt vom Pi (Remote `gh-hellokiki`). Das Training läuft auf GitHub-Runnern, der Pi holt das fertige Modell aus dem Release.
