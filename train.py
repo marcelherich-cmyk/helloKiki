@@ -203,6 +203,7 @@ def step_features():
     for split in ("training", "validation", "testing"):
         name = {"training": "train", "validation": "validation", "testing": "test"}[split]
         spec = SpectrogramGeneration(clips=clips, augmenter=aug, slide_frames=1 if split == "testing" else 10, step_ms=10)
+        (out / split).mkdir(parents=True, exist_ok=True)   # mmap_ninja >= 0.9 legt nur den letzten Ordner an
         RaggedMmap.from_generator(out_dir=str(out / split / "wakeword_mmap"),
                                   sample_generator=spec.spectrogram_generator(split=name, repeat=2 if split == "training" else 1),
                                   batch_size=100, verbose=True)
