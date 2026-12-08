@@ -133,6 +133,28 @@ def step_samples():
                 f.rename(neg / f"{n}.wav")
                 n += 1
     print("Gegenbeispiele:", n)
+    # Echte Aufnahmen (z. B. aus dem privaten Daten-Repo): Stille abschneiden, mehrfach übernehmen
+    idx = add_real(CFG.get("REAL_POS_DIR"), dst, idx, CFG.get("REAL_POS_REPEAT", 20), "pos")
+    n = add_real(CFG.get("REAL_NEG_DIR"), neg, n, CFG.get("REAL_NEG_REPEAT", 5), "neg")
+
+
+def add_real(src, dst, idx, repeat, kind):
+    """Echte WAV-Aufnahmen auf 16 kHz mono bringen, Stille vorn/hinten kürzen und `repeat`-mal als Beispiel ablegen."""
+    if not src or not (ROOT / src).is_dir():
+        return idx
+    import librosa
+    files = sorted((ROOT / src).glob("*.wav"))
+    for f in files:
+        y, _ = librosa.load(f, sr=16000, mono=True)
+        t, (a, b) = librosa.effects.trim(y, top_db=30)
+        a, b = max(0, a - 1600), min(len(y), b + 1600)       # 0,1 s Rand behalten
+        if b - a < 4000:                                       # unter 0,25 s: leer/abgeschnitten
+            continue
+        for _ in range(repeat):
+            write_wav(dst / f"{idx}.wav", y[a:b], 16000)
+            idx += 1
+    print(f"Echte Aufnahmen ({kind}): {len(files)} Dateien x {repeat}")
+    return idx
 
 
 def write_wav(path, data, sr):
