@@ -257,6 +257,9 @@ def step_features():
 def step_negatives():
     """Zelle 9: vorberechnete Negativbeispiele (ohne dinner_party_eval, falls nicht gewünscht)."""
     os.chdir(WORK)
+    # Platz schaffen: die WAV-Beispiele stecken jetzt in den Spektrogrammen, die großen Zips brauchen den Platz
+    for d in ("tmp_gen", "generated_samples", "generated_negatives"):
+        shutil.rmtree(d, ignore_errors=True)
     names = ["dinner_party", "no_speech", "speech"] + (["dinner_party_eval"] if CFG["USE_DINNER_PARTY_EVAL"] else [])
     for n in names:
         if Path(f"negative_datasets/{n}").exists():
