@@ -3,7 +3,7 @@ name: Hallo Kiki trainieren
 on:
   push:
     branches: [main]
-    paths: [config.json, train.py, .github/workflows/train.yml]
+    paths: [config.json, config-*.json, train.py, .github/workflows/train.yml]
   workflow_dispatch:
     inputs:
       modus:
@@ -23,8 +23,14 @@ jobs:
   train:
     runs-on: ubuntu-24.04
     timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        # jede Konfiguration ergibt ein eigenes Modell im Release aus "RELEASE" (z. B. modell-v1, modell-v3)
+        konfig: [config.json, config-v1.json]
     env:
       MODUS: ${{ github.event.inputs.modus || 'training' }}
+      KONFIG: ${{ matrix.konfig }}
       TF_CPP_MIN_LOG_LEVEL: "2"
     steps:
       - name: Platz schaffen (vorinstallierte SDKs entfernen)
@@ -49,7 +55,7 @@ jobs:
             work/mit_rirs
             work/audioset_16k
             work/fma_16k
-          key: augment-${{ hashFiles('config.json') }}
+          key: augment-${{ hashFiles(matrix.konfig) }}
           restore-keys: augment-
 
       - name: Abhängigkeiten
@@ -64,7 +70,7 @@ jobs:
       - name: Hörproben hochladen
         uses: actions/upload-artifact@v6
         with:
-          name: hoerproben
+          name: hoerproben-${{ matrix.konfig }}
           path: out/hoerproben
 
       - name: Trainingsbeispiele erzeugen
@@ -96,16 +102,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete modell --yes --cleanup-tag 2>/dev/null || true
-          gh release create modell out/hallo_kiki.tflite out/hallo_kiki.json \
-            --title "Hallo Kiki (Lauf ${{ github.run_number }})" \
-            --notes "Trainiert aus $(git rev-parse --short HEAD). Hörproben: Artefakt im Lauf ${{ github.run_id }}."
+          TAG=$(jq -r '.RELEASE // "modell"' "$KONFIG")
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" out/hallo_kiki.tflite out/hallo_kiki.json \
+            --title "Hallo Kiki $TAG (Lauf ${{ github.run_number }})" \
+            --notes "Trainiert aus $(git rev-parse --short HEAD) mit $KONFIG. Hörproben: Artefakt im Lauf ${{ github.run_id }}."
 
       - name: Trainingsprotokoll hochladen
         if: always() && env.MODUS == 'training'
         uses: actions/upload-artifact@v6
         with:
-          name: training
+          name: training-${{ matrix.konfig }}
           path: |
             out/*.txt
             work/training_parameters.yaml

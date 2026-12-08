@@ -10,7 +10,9 @@ Das Training läuft auf GitHub Actions (CPU, mehrere Stunden), nach dem Colab-No
 - Starten: Änderung an `config.json` pushen oder unter **Actions → Hallo Kiki trainieren → Run workflow**
   - `hoerproben`: nur eine Aufnahme je Schreibweise und Stimme erzeugen (Artefakt „hoerproben“) zum Anhören
   - `training`: komplettes Modell
-- Ergebnis: Release **modell** mit `hallo_kiki.tflite` und `hallo_kiki.json`
+- Mehrere Varianten: jede Datei in der Matrix des Workflows (`config.json`, `config-v1.json`) wird parallel trainiert;
+  der Release-Name steht in `RELEASE` (z. B. **modell-v1**, **modell-v3**). Release **modell** = Variante v2.
+- Ergebnis: Release mit `hallo_kiki.tflite` und `hallo_kiki.json`
 
 Einbinden in ESPHome (Voice PE):
 

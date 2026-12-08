@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 WORK = ROOT / "work"
 OUT = ROOT / "out"
-CFG = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+CFG = json.loads((ROOT / os.environ.get("KONFIG", "config.json")).read_text(encoding="utf-8"))
 MWW = WORK / "microWakeWord"
 PSG = WORK / "piper-sample-generator"
 
@@ -255,7 +255,8 @@ def step_config():
     ]
     if (WORK / "generated_negative_features").exists():
         # eigene deutsche Gegenbeispiele: Wort steht wie bei den Positiven am Ende des Ausschnitts
-        feats.append({"features_dir": "generated_negative_features", "sampling_weight": 6.0, "penalty_weight": 2.0,
+        feats.append({"features_dir": "generated_negative_features", "sampling_weight": CFG.get("NEG_SAMPLING_WEIGHT", 6.0),
+                      "penalty_weight": CFG.get("NEG_PENALTY_WEIGHT", 2.0),
                       "truth": False, "truncation_strategy": "truncate_start", "type": "mmap"})
     if CFG["USE_DINNER_PARTY_EVAL"]:
         feats.append({"features_dir": "negative_datasets/dinner_party_eval", "sampling_weight": 1.0, "penalty_weight": 1.0, "truth": False, "truncation_strategy": "split", "type": "mmap"})
