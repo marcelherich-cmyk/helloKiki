@@ -117,6 +117,22 @@ def step_samples():
     print("Beispiele:", idx)
     if idx == 0:
         raise SystemExit("Keine Beispiele erzeugt")
+    # Deutsche Gegenbeispiele (ähnlich klingende Wörter, Alltags- und Fernsehsätze) gegen Fehlauslöser
+    neg = WORK / "generated_negatives"
+    if neg.exists():
+        shutil.rmtree(neg)
+    neg.mkdir(parents=True)
+    n = 0
+    for phrase in CFG.get("NEGATIVE_PHRASES", []):
+        for name in voices():
+            tmp = WORK / "tmp_gen" / f"neg__{abs(hash(phrase))}__{name}"
+            if tmp.exists():
+                shutil.rmtree(tmp)
+            generate(phrase, WORK / "voices" / f"{name}.onnx", CFG.get("NEG_SAMPLES_PER_COMBO", 20), tmp)
+            for f in sorted(tmp.glob("*.wav")):
+                f.rename(neg / f"{n}.wav")
+                n += 1
+    print("Gegenbeispiele:", n)
 
 
 def write_wav(path, data, sr):
@@ -190,25 +206,30 @@ def step_features():
     from microwakeword.audio.spectrograms import SpectrogramGeneration
     from mmap_ninja.ragged import RaggedMmap
     os.chdir(WORK)
-    clips = Clips(input_directory="generated_samples", file_pattern="*.wav", max_clip_duration_s=None,
-                  remove_silence=False, random_split_seed=10, split_count=0.1)
-    aug = Augmentation(
-        augmentation_duration_s=3.2,
-        augmentation_probabilities={"SevenBandParametricEQ": 0.1, "TanhDistortion": 0.1, "PitchShift": 0.1,
-                                    "BandStopFilter": 0.1, "AddColorNoise": 0.1, "AddBackgroundNoise": 0.75,
-                                    "Gain": 1.0, "RIR": 0.5},
-        impulse_paths=["mit_rirs"], background_paths=["fma_16k", "audioset_16k"],
-        background_min_snr_db=-5, background_max_snr_db=10, min_jitter_s=0.195, max_jitter_s=0.205)
-    out = Path("generated_augmented_features")
-    if out.exists():
-        shutil.rmtree(out)
-    for split in ("training", "validation", "testing"):
-        name = {"training": "train", "validation": "validation", "testing": "test"}[split]
-        spec = SpectrogramGeneration(clips=clips, augmenter=aug, slide_frames=1 if split == "testing" else 10, step_ms=10)
-        (out / split).mkdir(parents=True, exist_ok=True)   # mmap_ninja >= 0.9 legt nur den letzten Ordner an
-        RaggedMmap.from_generator(out_dir=str(out / split / "wakeword_mmap"),
-                                  sample_generator=spec.spectrogram_generator(split=name, repeat=2 if split == "training" else 1),
-                                  batch_size=100, verbose=True)
+    def build(src, out, repeat):
+        clips = Clips(input_directory=src, file_pattern="*.wav", max_clip_duration_s=None,
+                      remove_silence=False, random_split_seed=10, split_count=0.1)
+        aug = Augmentation(
+            augmentation_duration_s=3.2,
+            augmentation_probabilities={"SevenBandParametricEQ": 0.1, "TanhDistortion": 0.1, "PitchShift": 0.1,
+                                        "BandStopFilter": 0.1, "AddColorNoise": 0.1, "AddBackgroundNoise": 0.75,
+                                        "Gain": 1.0, "RIR": 0.5},
+            impulse_paths=["mit_rirs"], background_paths=["fma_16k", "audioset_16k"],
+            background_min_snr_db=-5, background_max_snr_db=10, min_jitter_s=0.195, max_jitter_s=0.205)
+        out = Path(out)
+        if out.exists():
+            shutil.rmtree(out)
+        for split in ("training", "validation", "testing"):
+            name = {"training": "train", "validation": "validation", "testing": "test"}[split]
+            spec = SpectrogramGeneration(clips=clips, augmenter=aug, slide_frames=1 if split == "testing" else 10, step_ms=10)
+            (out / split).mkdir(parents=True, exist_ok=True)   # mmap_ninja >= 0.9 legt nur den letzten Ordner an
+            RaggedMmap.from_generator(out_dir=str(out / split / "wakeword_mmap"),
+                                      sample_generator=spec.spectrogram_generator(split=name, repeat=repeat if split == "training" else 1),
+                                      batch_size=100, verbose=True)
+
+    build("generated_samples", "generated_augmented_features", 2)
+    if glob.glob("generated_negatives/*.wav"):
+        build("generated_negatives", "generated_negative_features", 1)
 
 
 def step_negatives():
@@ -232,6 +253,10 @@ def step_config():
         {"features_dir": "negative_datasets/dinner_party", "sampling_weight": 10.0, "penalty_weight": 1.0, "truth": False, "truncation_strategy": "random", "type": "mmap"},
         {"features_dir": "negative_datasets/no_speech", "sampling_weight": 5.0, "penalty_weight": 1.0, "truth": False, "truncation_strategy": "random", "type": "mmap"},
     ]
+    if (WORK / "generated_negative_features").exists():
+        # eigene deutsche Gegenbeispiele: Wort steht wie bei den Positiven am Ende des Ausschnitts
+        feats.append({"features_dir": "generated_negative_features", "sampling_weight": 6.0, "penalty_weight": 2.0,
+                      "truth": False, "truncation_strategy": "truncate_start", "type": "mmap"})
     if CFG["USE_DINNER_PARTY_EVAL"]:
         feats.append({"features_dir": "negative_datasets/dinner_party_eval", "sampling_weight": 1.0, "penalty_weight": 1.0, "truth": False, "truncation_strategy": "split", "type": "mmap"})
     c = {"window_step_ms": 10, "train_dir": f"trained_models/{CFG['WAKE_WORD_NAME']}", "features": feats,

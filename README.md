@@ -5,6 +5,8 @@ Das Training läuft auf GitHub Actions (CPU, mehrere Stunden), nach dem Colab-No
 [pafernanr/custom-microwakeword-training-colab](https://github.com/pafernanr/custom-microwakeword-training-colab).
 
 - Einstellungen: `config.json` (Schreibweisen in `VARIANTS`, Sprache, Trainingsschritte)
+- Gegen Fehlauslöser: `NEGATIVE_PHRASES` werden mit allen Stimmen als deutsche Gegenbeispiele erzeugt
+  (`NEG_SAMPLES_PER_COMBO` je Satz und Stimme)
 - Starten: Änderung an `config.json` pushen oder unter **Actions → Hallo Kiki trainieren → Run workflow**
   - `hoerproben`: nur eine Aufnahme je Schreibweise und Stimme erzeugen (Artefakt „hoerproben“) zum Anhören
   - `training`: komplettes Modell
